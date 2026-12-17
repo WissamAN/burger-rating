@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burger spree scorecard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17110f);--ink:light-dark(#1d1512,#f6ede6);--mut:light-dark(#6b5a52,#b9a79e);--pan:light-dark(#f6f1ec,#231916);--line:light-dark(#e4dad2,#3b2c27);--red:light-dark(#c8102e,#d2263f);--mus:#ffc20e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:48px;border-radius:12px;border:2px solid var(--ink);background:transparent;padding:0 16px;font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+input[type=text],input[type=date],select,textarea{width:100%;min-height:48px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px}
+select{appearance:auto}
+:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+.muted{color:var(--mut)}.small{font-size:14px}
+.app{max-width:560px;margin:0 auto;min-height:100dvh}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--red);color:#fff;padding:12px 16px 10px}
+.bar .t{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.bar h1{font-size:20px;display:flex;align-items:center;gap:8px}
+.bar h1 svg{width:28px;height:24px}
+#stepTxt{font-weight:700;font-size:15px;background:rgba(0,0,0,.22);border-radius:999px;padding:3px 12px;white-space:nowrap}
+.prog{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px}
+.prog i{height:5px;border-radius:3px;background:rgba(255,255,255,.3)}
+.prog i.on{background:var(--mus)}
+#status{background:var(--mus);color:#1d1512;padding:8px 16px;font-weight:600;font-size:14px;text-align:center}
+#status:empty{display:none}
+</style>
+<header class="bar">
+  <div class="t">
+    <h1><svg viewBox="0 0 200 170" aria-hidden="true"><path d="M20 78 Q20 10 100 10 Q180 10 180 78 Z" fill="#e9a23b"/><path d="M12 84h176v12H12z" fill="#5cb85c"/><rect x="10" y="98" width="180" height="30" rx="14" fill="#5a2e1a"/><path d="M22 134 h156 q0 26 -30 26 h-96 q-30 0 -30 -26 z" fill="#d98c2b"/></svg><span id="title">Burger spree</span></h1>
+    <span id="stepTxt">Step 1 of 5</span>
+  </div>
+  <div class="prog" id="prog" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+</header>
+<div id="status">Connecting to the scoreboard…</div>
+
+<style>
+main{padding:20px 16px 120px}
+.screen[hidden]{display:none}
+.screen h2{font-size:clamp(22px,6vw,28px);margin-bottom:4px}
+.lead{margin:0 0 14px;color:var(--mut);font-size:14px;line-height:1.4}
+.field{display:block;margin-bottom:18px}
+.field>span{display:block;font-weight:700;margin-bottom:6px}
+.spots{display:grid;gap:8px}
+.spotbtn{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:start;border-color:var(--line);background:var(--pan);min-height:56px;font-weight:600}
+.spotbtn[aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.spotbtn[aria-pressed=true]::after{content:"✓";color:var(--red);font-weight:800}
+.spotbtn.done{opacity:.6}
+.spotbtn em{font-style:normal;font-size:13px;color:var(--mut);font-weight:600}
+.add{display:flex;gap:8px;margin-top:10px}
+.add input{flex:1}
+.note{background:var(--pan);border-radius:12px;padding:12px 14px;font-size:14px;margin:0 0 16px}
+.linkbtn{border:0;background:none;color:var(--mut);text-decoration:underline;padding:0;min-height:44px;font-weight:600}
+</style>
+<main>
+<section class="screen" id="s1">
+  <h2>Who's rating, and where?</h2>
+  <p class="lead">Rate each burger on your own before you see anyone else's scores.</p>
+  <div class="field"><span>Your name</span>
+    <select id="who" aria-label="Your name"></select>
+    <div class="add" id="newWho" hidden><input type="text" id="newName" maxlength="40" placeholder="Type your name" aria-label="New name" autocomplete="nickname"><button type="button" id="addName">Add me</button></div>
+    <p class="small muted" style="margin:6px 0 0">New here? Pick "I'm new" and add your name once.</p>
+  </div>
+  <div class="field"><span>Burger spot</span>
+    <div class="spots" id="spots" role="group" aria-label="Burger spots"></div>
+    <div class="add"><input type="text" id="newSpot" maxlength="60" placeholder="Add a spot to the list" aria-label="New spot name"><button type="button" id="addSpot">Add</button></div>
+    <p class="small muted" style="margin:6px 0 0">Spots you add appear for everyone.</p>
+  </div>
+  <div class="field"><span>Date of visit <em class="muted small" id="todayTag" style="font-style:normal;font-weight:600"></em></span><input type="date" id="vdate" aria-label="Date of visit"></div>
+  <label class="field"><span>What did you order? <em class="muted small" style="font-style:normal;font-weight:400">(optional)</em></span><input type="text" id="ordered" maxlength="80" placeholder="e.g. Double smash with pickles"></label>
+  <p id="m1" class="small" style="font-weight:600;color:var(--red)" role="status"></p>
+  <button type="button" class="linkbtn" id="toHost">Host settings</button>
+</section>
+
+<style>
+.q{padding:12px 0;border-top:1px solid var(--line)}
+.q:first-child{border-top:0;padding-top:0}
+.qh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.qh b{font-size:17px;font-family:"Archivo Black",sans-serif;font-weight:400}
+.wt{font-size:13px;color:var(--mut);font-weight:600}
+.judge{margin:2px 0 8px;font-size:13px;line-height:1.35;color:var(--mut)}
+.q{scroll-margin-top:96px}
+.opts{display:grid;gap:4px}
+.opt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:center;text-align:start;border-width:1px;border-color:var(--line);border-radius:9px;background:var(--pan);padding:5px 10px 5px 4px;min-height:42px;font-weight:500}
+.opt b{font:16px "Archivo Black",sans-serif;font-weight:400;text-align:center}
+.opt span{font-size:13px;line-height:1.3}
+.opt[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.verdict{display:inline-block;margin-top:6px;background:var(--mus);color:#1d1512;font-weight:700;font-size:14px;border-radius:999px;padding:2px 12px}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;margin-bottom:8px}
+.tog input{width:22px;height:22px;accent-color:var(--red)}
+</style>
+<section class="screen" id="s2" hidden>
+  <h2>Each part, and the sides</h2>
+  <p class="lead">Score each part on its own, on the same 1 to 5 scale.</p>
+  <div id="q2"></div>
+</section>
+
+<section class="screen" id="s3" hidden>
+  <h2>The whole burger</h2>
+  <p class="lead">Forget the parts for a second. How far would you go for this burger?</p>
+  <div id="q3"></div>
+</section>
+
+<style>
+.yn{padding:16px 0;border-top:1px solid var(--line)}
+.yn:first-of-type{border-top:0;padding-top:0}
+.yn b{display:block;font-size:17px;font-family:"Archivo Black",sans-serif;font-weight:400;margin-bottom:10px}
+.yn div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.yn button{min-height:50px;font-size:17px;border-color:var(--line);background:var(--pan)}
+.yn button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+</style>
+<section class="screen" id="s4" hidden>
+  <h2>The place</h2>
+  <p class="lead">Two quick yes or no questions.</p>
+  <div class="yn"><b>Is it worth the price?</b><div role="group" aria-label="Worth the price"><button type="button" data-q="worth" data-v="1" aria-pressed="false">Yes</button><button type="button" data-q="worth" data-v="0" aria-pressed="false">No</button></div></div>
+  <div class="yn"><b>Is the vibe enjoyable?</b><div role="group" aria-label="Enjoyable vibe"><button type="button" data-q="vibe" data-v="1" aria-pressed="false">Yes</button><button type="button" data-q="vibe" data-v="0" aria-pressed="false">No</button></div></div>
+  <label class="field" style="margin-top:18px"><span>Notes <em class="muted small" style="font-style:normal;font-weight:400">(optional)</em></span><textarea id="notes" rows="3" maxlength="300" placeholder="Anything worth remembering"></textarea></label>
+</section>
+
+<style>
+.rv{background:var(--pan);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.rv .h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rv .h b{font-size:15px;color:var(--mut)}
+.rv .h button{min-height:40px;border:0;background:none;color:var(--red);text-decoration:underline;padding:0 4px}
+.rv .big{font:34px "Archivo Black",sans-serif;line-height:1.1}
+.rv .rows{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-top:6px}
+.rv .rows span:nth-child(even){font-weight:700;text-align:end}
+.warn{font-weight:600;font-size:14px;margin:14px 0 0}
+</style>
+<section class="screen" id="s5" hidden>
+  <h2>Your scores</h2>
+  <p class="lead">Check everything. Once you submit, you can't change it.</p>
+  <div id="review"></div>
+  <p id="m5" class="warn" role="status"></p>
+</section>
+
+<style>
+.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:0 -16px 12px;padding-inline:16px;scrollbar-width:none}
+.seg button{flex:none;min-height:40px;border-radius:999px;border-color:var(--line);font-size:14px;padding:0 14px}
+.seg button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.res{background:var(--pan);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.res .top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.rank{font:28px "Archivo Black",sans-serif;color:var(--red);width:1.4em}
+.res h3{font-size:19px}
+.score{font:34px "Archivo Black",sans-serif}
+.track{height:10px;background:var(--bg);border-radius:5px;overflow:hidden;margin:10px 0}
+.track i{display:block;height:100%;background:var(--red);border-radius:5px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.stats div{background:var(--bg);border-radius:10px;padding:6px 10px}
+.stats div.on{outline:2px solid var(--red)}
+.stats span{display:block;font-size:12px;color:var(--mut);font-weight:600}
+.stats b{font-size:18px}
+.res details{margin-top:8px}
+.res summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.pp{border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.pp b{font-size:15px}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.br{padding:8px 0}
+.bl{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:8px;align-items:baseline}
+.bl .rk{font:18px "Archivo Black",sans-serif;color:var(--red)}
+.bl .bn{font-weight:700;overflow-wrap:anywhere}
+.bl>b{font:20px "Archivo Black",sans-serif}
+.br .track{margin:6px 0 0}
+.ob{display:grid;grid-template-columns:4.5em minmax(0,1fr) 2.5em;gap:8px;align-items:center;margin:6px 0}
+.ob .track{margin:0}
+</style>
+<section class="screen" id="sR" hidden>
+  <h2>Leaderboard</h2>
+  <p class="lead" id="rLead">Show:</p>
+  <div class="seg" id="seg" role="group" aria-label="Show"></div>
+  <div id="board"></div>
+  <div id="locked"></div>
+  <div id="order"></div>
+</section>
+
+<style>
+.hw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.hw input{grid-column:1/-1;width:100%;accent-color:var(--red);height:40px}
+.hw output{font:22px "Archivo Black",sans-serif}
+#total{font-weight:700;margin:8px 0}
+.sp{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.sp .nm{flex:1 1 140px;font-weight:600}
+.sp button{padding:0 12px;min-height:44px}
+.danger{border-color:var(--red);color:var(--red)}
+.card{background:var(--pan);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h3{font-size:20px;margin-bottom:6px}
+</style>
+<section class="screen" id="sH" hidden>
+  <h2>Host settings</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 14px"><button type="button" id="signIn" class="pri">Sign in as host</button><span id="who" class="small muted"></span></div>
+  <form id="hostForm" class="card">
+    <h3>Component weights</h3>
+    <p class="small muted" id="hostNote" style="margin:0">How much each part counts toward the component score. They must add up to 100%. Only the host's Google account can save these.</p>
+    <div id="hW"></div>
+    <p id="total"></p>
+    <label class="tog"><input type="checkbox" id="h-reveal"> Show all scores to everyone, even unrated spots (turn on when the spree is over)</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="submit" class="pri" id="hSave">Save settings</button><button type="button" id="hReset">Defaults</button></div>
+    <p id="hMsg" class="small" style="font-weight:600" role="status"></p>
+  </form>
+  <div class="card">
+    <h3>Spots</h3>
+    <p class="small muted" style="margin:0 0 6px">Stop number is the order you ate at each place, used to check whether later burgers score lower.</p>
+    <div id="spotList"></div>
+  </div>
+</section>
+</main>
+
+<style>
+.act{position:fixed;bottom:0;left:0;right:0;z-index:5;background:var(--bg);border-top:1px solid var(--line)}
+.act div{max-width:560px;margin:0 auto;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.act button{min-height:52px}
+#next{flex:1}
+</style>
+<nav class="act"><div><button type="button" id="back">Back</button><button type="button" class="pri" id="next">Next</button></div></nav>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+/* Paste the config from Firebase (Project settings > Your apps) here */
+const firebaseConfig = {
+  apiKey: "AIzaSyB5vc1RW6vQG5wvslFnIwvjcctRP40WuAQ",
+  authDomain: "burger-rating-6c422.firebaseapp.com",
+  projectId: "burger-rating-6c422",
+  storageBucket: "burger-rating-6c422.firebasestorage.app",
+  messagingSenderId: "9979118916",
+  appId: "1:9979118916:web:7519eede5a426c47690311"
+};
+
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Scales: whole burger 1 to 10; patty, bun, toppings and sides share one 1 to 5 scale */
+const P5={1:'Ruins the burger.',2:"I've had MUCH better.",3:"It's mid.",4:"If only they'd changed that one thing.",5:"I wouldn't change a single thing. Just perfect."};
+const SC={
+ overall:{n:'Whole burger',j:'',max:10,s:{1:"Bad. If I could go back, I wouldn't order it.",2:"I'd tell friends to skip it.",3:'Fine. No better than a Roadsters burger.',4:'Not worth the hype.',5:"Good and enjoyable at the time, but I won't remember it next week.",6:"Very good. I'd order it again if I'm here, but I wouldn't cross town for it.",7:"Great. I'd stand in line for an hour for it.",8:"Excellent. I'd tell a friend it's worth a 2-hour drive.",9:"Amazing. I'd do a 24-hour fast just to have it.",10:"Best burger I've ever had. I would travel just to have it."}},
+ patty:{n:'Patty',j:'Check: juicy, tastes of beef, browned and crispy outside.',max:5,s:P5},
+ bun:{n:'Bun',j:'Check: soft and fresh, toasted, right size, holds together to the last bite.',max:5,s:P5},
+ top:{n:'Toppings & sauce',j:'Check: fresh, the right amount, a sauce that makes you want the next bite.',max:5,s:P5},
+ sides:{n:'Sides',j:'Check: hot, crispy outside and soft inside, salted right.',max:5,s:{...P5,1:'I would rather have the burger without sides.'}}
+};
+const CK=['patty','bun','top'];
+const DEF={w:{patty:50,bun:20,top:30},revealAll:false};
+const today=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
+const fmtDate=v=>{if(!v)return '';const [y,m,dd]=v.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})};
+const blank=()=>({date:today(),spot:'',ordered:'',overall:null,patty:null,bun:null,top:null,sides:null,noSides:false,worth:null,vibe:null,notes:''});
+let db=null,spots=[],ratings=[],users=[],usersLoaded=false,whoSig='',pendingWho=null,cfg=JSON.parse(JSON.stringify(DEF)),view='rate',step=1,sortBy='overall',hostDirty=false,editing=null,pendingSel=null,adding=false,submitting=false;
+const ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let me=ls.get('bs-name'),d=blank();
+try{const x=JSON.parse(ls.get('bs-draft')||'null');if(x&&typeof x==='object')d={...blank(),...x}}catch(e){}
+if(!d.date)d.date=today();
+const saveDraft=()=>ls.set('bs-draft',JSON.stringify(d));
+const key=n=>String(n||'').trim().toLowerCase().replace(/\s+/g,' ');
+const hash=s=>{let h=5381;for(const ch of s)h=((h*33)^ch.codePointAt(0))>>>0;return h.toString(36)};
+const rid=(sid,n)=>sid+'_'+hash(key(n));
+const f1=x=>x==null||isNaN(x)?'–':x.toFixed(1);
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const status=t=>$('#status').textContent=t;
+const yn=v=>v===true?'Yes':v===false?'No':'–';
+const norm0=r=>r.overall!=null?r:{...r,overall:r.gut??null,sides:r.ctx?r.sides??null:null,worth:null,vibe:null};
+const half=v=>v==null?null:Math.max(1,Math.min(5,Math.round(v/2)));
+const norm=r=>{const x=norm0(r);return x.v===2?x:{...x,patty:half(x.patty),bun:half(x.bun),top:half(x.top),sides:half(x.sides)}};
+const mine=sid=>me&&ratings.find(r=>r.spot===sid&&key(r.name)===key(me));
+const spotName=id=>spots.find(s=>s.id===id)?.name||'';
+function compOf(r){if(CK.some(k=>r[k]==null))return null;const t=CK.reduce((s,k)=>s+(+cfg.w[k]||0),0);return t?CK.reduce((s,k)=>s+(+cfg.w[k]||0)*r[k],0)/t:mean(CK.map(k=>r[k]))}
+const verdict=v=>v>=8?'Worth a dedicated trip':v>=6?'Worth coming back or waiting for':v>=4?'Enjoyable, but forgettable or overhyped':'Chain level or worse';
+
+/* Score pickers: numbers top to bottom, highest first, each with its description */
+const picker=k=>`<div class="q" id="q-${k}"><div class="qh"><b>${SC[k].n}</b><span class="wt" data-w="${k}"></span></div>${SC[k].j?`<p class="judge">${SC[k].j}</p>`:''}${k==='sides'?'<label class="tog"><input type="checkbox" id="noSides"> I didn\'t have sides</label>':''}<div class="opts" data-k="${k}" role="group" aria-label="${SC[k].n} score">${Array.from({length:SC[k].max},(_,i)=>SC[k].max-i).map(v=>`<button type="button" class="opt" data-v="${v}" aria-pressed="false"><b>${v}</b><span>${esc(SC[k].s[v])}</span></button>`).join('')}</div></div>`;
+$('#q2').innerHTML=[...CK,'sides'].map(picker).join('');
+$('#q3').innerHTML=picker('overall');
+function paintPickers(){
+  for(const k of Object.keys(SC)){
+    const v=d[k];
+    for(const b of document.querySelectorAll(`.opts[data-k="${k}"] .opt`))b.setAttribute('aria-pressed',String(+b.dataset.v===v));
+    if(k!=='overall')$('#q-'+k).classList.toggle('set',v!=null);
+  }
+  $('#noSides').checked=d.noSides;
+  document.querySelector('.opts[data-k="sides"]').hidden=d.noSides;
+  for(const b of document.querySelectorAll('.yn button'))b.setAttribute('aria-pressed',String(d[b.dataset.q]===(b.dataset.v==='1')));
+  for(const el of document.querySelectorAll('[data-w]')){const k=el.dataset.w;el.textContent=CK.includes(k)?`${cfg.w[k]}% of component score`:''}
+}
+document.querySelector('main').addEventListener('click',e=>{
+  const b=e.target.closest('.opt');
+  if(b){const k=b.parentElement.dataset.k,q=b.closest('.q');
+    d[k]=+b.dataset.v;saveDraft();paintPickers();updNav();return}
+  const y=e.target.closest('.yn button');
+  if(y){d[y.dataset.q]=y.dataset.v==='1';saveDraft();paintPickers();updNav()}
+});
+$('#q2').addEventListener('change',e=>{if(e.target.id==='noSides'){d.noSides=e.target.checked;if(d.noSides)d.sides=null;saveDraft();paintPickers();updNav()}});
+$('#notes').addEventListener('input',()=>{d.notes=$('#notes').value;saveDraft()});
+$('#ordered').addEventListener('input',()=>{d.ordered=$('#ordered').value;saveDraft()});
+
+/* Step 1 */
+function renderSpots(){
+  const list=[...spots].sort((a,b)=>(a.stop||0)-(b.stop||0));
+  if(pendingSel&&list.some(s=>s.id===pendingSel)){d.spot=pendingSel;pendingSel=null;saveDraft()}
+  if(d.spot&&!list.some(s=>s.id===d.spot)&&db&&spots.length)d.spot='';
+  $('#spots').innerHTML=list.length?list.map(s=>{const done=!!mine(s.id);return `<button type="button" class="spotbtn${done?' done':''}" data-id="${esc(s.id)}" aria-pressed="${d.spot===s.id}"><span>${esc(s.name)}${done?' <em>Rated</em>':''}</span></button>`}).join(''):'<p class="muted" style="margin:0">No spots yet. Add the first one below.</p>';
+}
+$('#spots').addEventListener('click',e=>{
+  const b=e.target.closest('.spotbtn');if(!b)return;
+  if(mine(b.dataset.id)){$('#m1').textContent=`You've already rated ${spotName(b.dataset.id)}. Its results are in Results.`;return}
+  $('#m1').textContent='';d.spot=b.dataset.id;saveDraft();renderSpots();updNav();
+});
+function people(){const m=new Map();for(const u of users)if(u.name)m.set(key(u.name),u.name);for(const r of ratings)if(r.name&&!m.has(key(r.name)))m.set(key(r.name),r.name);return [...m.values()].sort((a,b)=>a.localeCompare(b))}
+function setMe(n){me=n;ls.set('bs-name',me);if(d.spot&&mine(d.spot))d.spot='';renderSpots();updNav()}
+function renderWho(){
+  const list=people(),sel=$('#who');
+  if(pendingWho&&list.some(n=>key(n)===key(pendingWho))){me=list.find(n=>key(n)===key(pendingWho));pendingWho=null;ls.set('bs-name',me);$('#newWho').hidden=true}
+  if(usersLoaded&&me&&!list.some(n=>key(n)===key(me)))me='';
+  const cur=me?list.find(n=>key(n)===key(me))||me:($('#newWho').hidden?'':'__new');
+  const sig=list.join('|')+'#'+cur;if(sig===whoSig)return;whoSig=sig;
+  sel.innerHTML='<option value="">Choose your name…</option>'+list.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+'<option value="__new">+ I\'m new</option>'+(me&&!list.includes(cur)?`<option value="${esc(cur)}">${esc(cur)}</option>`:'');
+  sel.value=cur;
+}
+$('#who').addEventListener('change',()=>{const v=$('#who').value;$('#m1').textContent='';
+  if(v==='__new'){$('#newWho').hidden=false;setMe('');$('#newName').focus()}else{$('#newWho').hidden=true;setMe(v)}});
+$('#addName').addEventListener('click',async()=>{
+  const n=$('#newName').value.trim().replace(/\s+/g,' ');if(!n)return;
+  if(people().some(x=>key(x)===key(n))){$('#m1').textContent=`"${n}" is already taken. If that's you, pick it from the list; otherwise add something to tell you apart.`;return}
+  if(!db){$('#m1').textContent='Not connected yet.';return}
+  $('#addName').disabled=true;
+  try{await db.doc('users/u'+hash(key(n))).set({name:n.slice(0,40),ts:Date.now()});pendingWho=n;
+    if(!users.some(u=>key(u.name)===key(n)))users=users.concat([{id:'u'+hash(key(n)),name:n}]);
+    $('#newName').value='';$('#m1').textContent='';renderWho();setMe(me)}
+  catch(e){$('#m1').textContent=`Could not add "${n}". It may already be taken; pick it from the list.`}
+  $('#addName').disabled=false;
+});
+$('#newName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#addName').click()}});
+function paintDate(){const v=$('#vdate');v.max=today();if(v.value!==d.date)v.value=d.date||'';$('#todayTag').textContent=d.date===today()?'· Today':d.date?'· '+fmtDate(d.date):''}
+$('#vdate').addEventListener('change',()=>{const v=$('#vdate').value;d.date=v&&v<=today()?v:today();saveDraft();paintDate();updNav()});
+$('#addSpot').addEventListener('click',async()=>{
+  const n=$('#newSpot').value.trim();if(!n||adding)return;if(!db){$('#m1').textContent='Not connected yet.';return}
+  const dup=spots.find(s=>key(s.name)===key(n));
+  if(dup){$('#newSpot').value='';if(!mine(dup.id)){d.spot=dup.id;saveDraft()}$('#m1').textContent=`${dup.name} is already on the list.`;renderSpots();updNav();return}
+  const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const stop=Math.max(0,...spots.map(s=>s.stop||0))+1;
+  adding=true;$('#addSpot').disabled=true;pendingSel=id;
+  try{await db.doc('spots/'+id).set({name:n.slice(0,60),stop,ts:Date.now()});$('#newSpot').value='';$('#m1').textContent=''}
+  catch(e){pendingSel=null;$('#m1').textContent='Could not add the spot. Check your connection and try again.'}
+  adding=false;$('#addSpot').disabled=false;
+});
+$('#newSpot').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#addSpot').click()}});
+
+/* Step 5 review */
+function renderReview(){
+  const c=compOf(d);
+  const sec=(t,s,body)=>`<div class="rv"><div class="h"><b>${t}</b><button type="button" data-go="${s}">Edit</button></div>${body}</div>`;
+  $('#review').innerHTML=
+    sec('Spot',1,`<div class="big" style="font-size:24px">${esc(spotName(d.spot))}</div><div class="muted">${esc(fmtDate(d.date))}${d.ordered?' · '+esc(d.ordered):''}</div>`)+
+    sec('Components',2,`<div class="big">${f1(c)}<span class="muted" style="font-size:18px"> /5</span></div><div class="rows">${CK.map(k=>`<span>${SC[k].n} <span class="muted small">(${cfg.w[k]}%)</span></span><span>${d[k]??'–'}</span>`).join('')}<span>Sides</span><span>${d.noSides?'None':d.sides??'–'}</span></div>`)+
+    sec('Whole burger',3,`<div class="big">${d.overall??'–'}<span class="muted" style="font-size:18px"> /10</span></div><span class="verdict">${d.overall!=null?verdict(d.overall):''}</span>`)+
+    sec('The place',4,`<div class="rows"><span>Worth the price?</span><span>${yn(d.worth)}</span><span>Enjoyable vibe?</span><span>${yn(d.vibe)}</span></div>${d.notes?`<p class="small" style="margin:8px 0 0">${esc(d.notes)}</p>`:''}`);
+}
+$('#review').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go('rate',+b.dataset.go)});
+
+/* Navigation */
+const ok=s=>s===1?!!me&&!!d.spot&&!!d.date&&!mine(d.spot):s===2?CK.every(k=>d[k]!=null)&&(d.noSides||d.sides!=null):s===3?d.overall!=null:s===4?d.worth!=null&&d.vibe!=null:true;
+function updNav(){
+  const n=$('#next'),b=$('#back');
+  if(view==='rate'){
+    b.textContent=step===1?'Results':'Back';b.hidden=false;
+    n.textContent=step===4?'Review':step===5?'Submit':'Next';n.hidden=false;
+    n.disabled=!ok(step)||(step===5&&(submitting||!db));
+  }else if(view==='results'){b.hidden=true;n.hidden=false;n.disabled=false;n.textContent='Rate a spot'}
+  else{b.hidden=false;b.textContent='Back';n.hidden=true}
+}
+function go(v,s){
+  view=v;if(s)step=s;
+  for(const id of ['s1','s2','s3','s4','s5','sR','sH'])$('#'+id).hidden=true;
+  if(v==='rate'){$('#s'+step).hidden=false;$('#title').textContent='Rate a burger';$('#stepTxt').textContent=`Step ${step} of 5`;$('#stepTxt').hidden=false;$('#prog').hidden=false;
+    [...$('#prog').children].forEach((i,n)=>i.classList.toggle('on',n<step));
+    if(step===1){$('#ordered').value=d.ordered;renderWho();paintDate();renderSpots()}
+    if(step===4)$('#notes').value=d.notes;
+    if(step===5)renderReview();
+    paintPickers();}
+  else{$('#stepTxt').hidden=true;$('#prog').hidden=true;
+    if(v==='results'){$('#sR').hidden=false;$('#title').textContent='Results';renderResults()}
+    else{$('#sH').hidden=false;$('#title').textContent='Host settings';renderSpotList()}}
+  updNav();scrollTo(0,0);
+}
+$('#back').addEventListener('click',()=>{if(view!=='rate')go('rate');else if(step===1)go('results');else go('rate',step-1)});
+$('#next').addEventListener('click',async()=>{
+  if(view==='results'){go('rate',1);return}
+  if(!ok(step))return;
+  if(step<5){go('rate',step+1);return}
+  const m=$('#m5');
+  if(mine(d.spot)){m.textContent="You've already submitted a score for this spot.";return}
+  const r={spot:d.spot,name:me.slice(0,40),ordered:d.ordered.trim().slice(0,80),notes:d.notes.trim().slice(0,300),ts:Date.now(),overall:d.overall,patty:d.patty,bun:d.bun,top:d.top,sides:d.noSides?null:d.sides,worth:d.worth,vibe:d.vibe,date:d.date,v:2};
+  submitting=true;updNav();m.textContent='Submitting…';
+  try{await db.doc('ratings/'+rid(d.spot,me)).set(r);
+    ratings=ratings.filter(x=>x.id!==rid(d.spot,me)).concat([{id:rid(d.spot,me),...r}]);
+    d=blank();saveDraft();m.textContent='';submitting=false;go('results');status('Submitted. Your scores are locked in.');setTimeout(()=>status(''),4000)}
+  catch(e){submitting=false;updNav();m.textContent='Could not submit. Check your connection and try again.'}
+});
+$('#toHost').addEventListener('click',()=>go('host'));
+
+/* Results */
+const SORTS=[['overall','Whole burger'],['comp','Components'],['spots','All spots'],['users','All users']];
+$('#seg').innerHTML=SORTS.map(([k,n])=>`<button type="button" data-s="${k}" aria-pressed="${k===sortBy}">${n}</button>`).join('');
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sortBy=b.dataset.s;for(const x of $('#seg').children)x.setAttribute('aria-pressed',String(x===b));renderResults()});
+function stats(sp){
+  const rs=ratings.filter(r=>r.spot===sp.id);
+  const wy=rs.filter(r=>r.worth!=null),vy=rs.filter(r=>r.vibe!=null);
+  return {rs,
+    overall:mean(rs.map(r=>r.overall).filter(x=>x!=null)),
+    comp:mean(rs.map(compOf).filter(x=>x!=null)),
+    sides:mean(rs.map(r=>r.sides).filter(x=>x!=null)),
+    worth:wy.length?wy.filter(r=>r.worth).length/wy.length:null,wy:wy.filter(r=>r.worth).length,wn:wy.length,
+    vibe:vy.length?vy.filter(r=>r.vibe).length/vy.length:null,vy:vy.filter(r=>r.vibe).length,vn:vy.length};
+}
+const revealed=sp=>cfg.revealAll||!!mine(sp.id);
+const pctTxt=(y,n)=>n?`${Math.round(y/n*100)}% <span class="small muted">(${y}/${n})</span>`:'–';
+function renderResults(){
+  if(view!=='results')return;
+  const rows=spots.filter(revealed).map(sp=>({sp,...stats(sp)})).filter(x=>x.rs.length);
+  const empty=`<div class="res"><p style="margin:0">${spots.length?'Nothing to show yet. Rate a spot to see its results.':'No spots yet.'}</p></div>`;
+  const plural=n=>`${n} rating${n>1?'s':''}`;
+  const ord=r=>`${r.date?` <span class="muted">· ${esc(fmtDate(r.date))}</span>`:''}${r.ordered?` <span class="muted">· ${esc(r.ordered)}</span>`:''}`;
+  const detail=r=>`Whole ${esc(r.overall)}/10 · Patty ${esc(r.patty)} · Bun ${esc(r.bun)} · Toppings ${esc(r.top)} · Sides ${r.sides==null?'–':esc(r.sides)} · Worth it ${yn(r.worth)} · Vibe ${yn(r.vibe)}${r.notes?`<br><span class="muted">${esc(r.notes)}</span>`:''}`;
+  let html=empty;
+  if(sortBy==='overall'||sortBy==='comp'){
+    const list=rows.filter(x=>x[sortBy]!=null).sort((a,b)=>b[sortBy]-a[sortBy]);
+    const note=sortBy==='overall'?'Average whole-burger score out of 10. 8 and up: worth a dedicated trip.':'Average component score out of 5, weighted '+CK.map(k=>`${SC[k].n} ${cfg.w[k]}%`).join(', ')+'.';
+    if(list.length)html=`<div class="res"><p class="small muted" style="margin:0 0 4px">${esc(note)}</p>${list.map((x,i)=>`<div class="br"><div class="bl"><span class="rk">${i+1}</span><span class="bn">${esc(x.sp.name)} <span class="small muted" style="font-weight:400">· ${plural(x.rs.length)}</span></span><b>${f1(x[sortBy])}</b></div><div class="track"><i style="width:${Math.max(0,Math.min(100,x[sortBy]*(sortBy==='comp'?20:10)))}%"></i></div></div>`).join('')}</div>`;
+  }else if(sortBy==='spots'){
+    const list=[...rows].sort((a,b)=>(b.overall??-1)-(a.overall??-1));
+    if(list.length)html=list.map(x=>`<div class="res"><div class="hd"><h3>${esc(x.sp.name)}</h3><span class="small muted">${plural(x.rs.length)}${(()=>{const ds=[...new Set(x.rs.map(r=>r.date).filter(Boolean))].sort();return ds.length?' · visited '+ds.map(v=>esc(fmtDate(v))).join(', '):''})()}</span></div>
+      <div class="stats" style="margin-top:10px"><div><span>Whole burger /10</span><b>${f1(x.overall)}</b></div><div><span>Components /5</span><b>${f1(x.comp)}</b></div><div><span>Sides /5</span><b>${f1(x.sides)}</b></div><div><span>Worth the price</span><b>${pctTxt(x.wy,x.wn)}</b></div><div><span>Good vibe</span><b>${pctTxt(x.vy,x.vn)}</b></div></div>
+      <details><summary>Each person's scores</summary>${x.rs.map(y=>`<div class="pp"><b>${esc(y.name)}</b>${ord(y)}<br>${detail(y)}</div>`).join('')}</details></div>`).join('');
+  }else{
+    const ppl=new Map();
+    for(const x of rows)for(const y of x.rs){const k=key(y.name);if(!ppl.has(k))ppl.set(k,{name:y.name,rs:[]});ppl.get(k).rs.push({...y,stop:x.sp.stop||0})}
+    const list=[...ppl.values()].sort((a,b)=>a.name.localeCompare(b.name));
+    if(list.length)html=list.map(p=>`<div class="res"><div class="hd"><h3>${esc(p.name)}</h3><span class="small muted">${p.rs.length} spot${p.rs.length>1?'s':''} rated</span></div>${p.rs.sort((a,b)=>a.stop-b.stop).map(y=>`<div class="pp"><b>${esc(spotName(y.spot))}</b>${ord(y)}<br>Components ${f1(compOf(y))}/5 · ${detail(y)}</div>`).join('')}</div>`).join('');
+  }
+  $('#board').innerHTML=html;
+  const lk=spots.filter(sp=>!revealed(sp));
+  $('#locked').innerHTML=lk.length?`<div class="res" style="opacity:.8"><h3>Hidden until you rate them</h3><p class="small muted" style="margin:4px 0">${me?'':'Enter your name on the rating screen first. '}So other people's scores don't sway yours.</p>${lk.map(sp=>`<div class="pp">${esc(sp.name)} <span class="muted">· ${stats(sp).rs.length} rated</span></div>`).join('')}</div>`:'';
+  const byStop={};for(const x of rows){const s=x.sp.stop;if(!s||x.overall==null)continue;(byStop[s]=byStop[s]||[]).push(x.overall)}
+  const st=Object.keys(byStop).map(Number).sort((a,b)=>a-b);
+  $('#order').innerHTML=sortBy==='overall'&&st.length>=3?`<div class="res"><h3>Does stop order matter?</h3><p class="small muted" style="margin:4px 0 8px">Average whole-burger score by the order you ate. A steady slide downward hints at palate fatigue rather than worse burgers.</p>${st.map(s=>{const v=mean(byStop[s]);return `<div class="ob"><span>Stop ${s}</span><div class="track"><i style="width:${v*10}%"></i></div><b>${f1(v)}</b></div>`}).join('')}</div>`:'';
+}
+
+/* Host */
+$('#hW').innerHTML=CK.map(k=>`<div class="hw"><label for="h-${k}"><b>${SC[k].n}</b></label><output id="ho-${k}"></output><input type="range" id="h-${k}" min="0" max="100" step="5"></div>`).join('');
+function hostRead(){const w={};for(const k of CK)w[k]=+$('#h-'+k).value;return {w,revealAll:$('#h-reveal').checked}}
+function hostLabels(){const h=hostRead(),t=CK.reduce((s,k)=>s+h.w[k],0);for(const k of CK)$('#ho-'+k).textContent=h.w[k]+'%';$('#total').textContent=t===100?'Total: 100%':`Total: ${t}%. Adjust to reach 100%.`;$('#total').style.color=t===100?'':'var(--red)';$('#hSave').disabled=t!==100}
+function hostFill(c){for(const k of CK)$('#h-'+k).value=c.w[k]??0;$('#h-reveal').checked=!!c.revealAll;hostLabels()}
+$('#hostForm').addEventListener('input',()=>{hostDirty=true;hostLabels()});
+$('#hReset').addEventListener('click',()=>{hostFill(DEF);hostDirty=true});
+$('#hostForm').addEventListener('submit',async e=>{
+  e.preventDefault();const m=$('#hMsg');if(!db){m.textContent='Not connected yet.';return}
+  const h=hostRead();if(CK.reduce((s,k)=>s+h.w[k],0)!==100)return;
+  try{await db.doc('config/main').set(h);hostDirty=false;m.textContent='Saved. Results now use these weights.'}
+  catch(err){m.textContent='Only the host can change these. Sign in as host above.'}
+});
+function renderSpotList(){
+  if(editing||view!=='host')return;
+  const list=[...spots].sort((a,b)=>(a.stop||0)-(b.stop||0));
+  $('#spotList').innerHTML=list.length?list.map(s=>`<div class="sp" data-id="${esc(s.id)}"><span class="nm">${esc(s.stop||'–')}. ${esc(s.name)}</span><button type="button" data-a="up" aria-label="Earlier stop">↑</button><button type="button" data-a="down" aria-label="Later stop">↓</button><button type="button" data-a="ren">Rename</button><button type="button" data-a="del" class="danger">Delete</button></div>`).join(''):'<p class="muted">No spots yet.</p>';
+}
+$('#spotList').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b||!db)return;const row=b.closest('.sp'),id=row.dataset.id,sp=spots.find(s=>s.id===id);if(!sp)return;
+  const a=b.dataset.a;
+  try{
+    if(a==='up'||a==='down'){const n=Math.max(1,(sp.stop||1)+(a==='up'?-1:1));const other=spots.find(s=>s.stop===n&&s.id!==id);
+      await db.doc('spots/'+id).update({stop:n});if(other)await db.doc('spots/'+other.id).update({stop:sp.stop||n+1})}
+    if(a==='ren'){editing=id;row.innerHTML=`<input type="text" maxlength="60" value="${esc(sp.name)}" aria-label="New name" style="flex:1 1 160px"><button type="button" data-a="ok" class="pri">Save</button><button type="button" data-a="cancel">Cancel</button>`;row.querySelector('input').focus()}
+    if(a==='ok'){const n=row.querySelector('input').value.trim();editing=null;if(n)await db.doc('spots/'+id).update({name:n.slice(0,60)});renderSpotList()}
+    if(a==='cancel'){editing=null;renderSpotList()}
+    if(a==='del'){if(b.dataset.armed){for(const r of ratings.filter(r=>r.spot===id))await db.doc('ratings/'+r.id).delete();await db.doc('spots/'+id).delete()}
+      else{b.dataset.armed=1;b.textContent='Tap again: deletes its scores too';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete'}},4000)}}
+  }catch(err){$('#hMsg').textContent='Only the host can rename, reorder or delete spots. Sign in as host above.'}
+});
+
+function refresh(){if(view==='rate'){if(step===1){renderWho();renderSpots()}if(step===5)renderReview();paintPickers()}renderResults();renderSpotList();updNav()}
+hostFill(cfg);go('rate',1);
+
+/* Data */
+(()=>{
+  if(firebaseConfig.projectId==='PASTE_HERE'){status('Setup not finished: the Firebase config is missing.');return}
+  const t=setTimeout(()=>status('Still connecting… check your internet connection.'),10000);
+  const app=initializeApp(firebaseConfig),fs=getFirestore(app),auth=getAuth(app);
+  db={collection:p=>({onSnapshot:(cb,er)=>onSnapshot(collection(fs,p),cb,er)}),
+      doc:p=>({set:v=>setDoc(doc(fs,p),v),update:v=>updateDoc(doc(fs,p),v),delete:()=>deleteDoc(doc(fs,p)),
+        onSnapshot:(cb,er)=>onSnapshot(doc(fs,p),x=>cb({exists:x.exists(),data:()=>x.data()}),er)})};
+  onAuthStateChanged(auth,u=>{$('#who').textContent=u?'Signed in as '+u.email:'Friends never need to sign in. Only the host does, to change settings.';$('#signIn').textContent=u?'Sign out':'Sign in as host'});
+  $('#signIn').addEventListener('click',async()=>{try{auth.currentUser?await signOut(auth):await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){$('#who').textContent='Sign-in did not complete. Try again.'}});
+  const docs=x=>x.docs.map(d=>({id:d.id,...d.data()}));
+  const err=()=>{clearTimeout(t);status('Could not load the scoreboard. Try reloading.')};
+  /* The four spots already planned: added once, with fixed ids, so they can never be added twice */
+  const SEED=[['seed-father-and-bun','Father & Bun'],['seed-bucco','Bucco'],['seed-hostile-kitchen','Hostile Kitchen'],['seed-terrible-prince','Terrible Prince']];
+  let seeded=false;
+  db.collection('spots').onSnapshot(x=>{clearTimeout(t);status('');spots=docs(x);refresh();
+    if(!seeded&&!x.metadata.fromCache){seeded=true;SEED.forEach(([id,name],i)=>{if(!spots.some(sp=>sp.id===id||key(sp.name)===key(name)))setDoc(doc(fs,'spots/'+id),{name,stop:i+1,ts:Date.now()}).catch(()=>{})})}},err);
+  db.collection('ratings').onSnapshot(x=>{clearTimeout(t);status('');ratings=docs(x).map(norm);refresh()},err);
+  /* The group's names: added once, with ids made from the name, so they can never be added twice */
+  const SEED_USERS=['Nadim','Jad','Al','Omar','Fayad','Rawad','Wissam'];
+  let seededUsers=false;
+  db.collection('users').onSnapshot(x=>{users=docs(x);usersLoaded=true;refresh();
+    if(!seededUsers&&!x.metadata.fromCache){seededUsers=true;SEED_USERS.forEach((name,i)=>{if(!users.some(u=>key(u.name)===key(name)))setDoc(doc(fs,'users/u'+hash(key(name))),{name,ts:Date.now()+i}).catch(()=>{})})}},()=>{usersLoaded=true});
+  db.doc('config/main').onSnapshot(x=>{if(x.exists){const v=x.data();cfg={w:{...DEF.w,...(v.w||{})},revealAll:!!v.revealAll}}else cfg=JSON.parse(JSON.stringify(DEF));if(!hostDirty)hostFill(cfg);refresh()},()=>{});
+})();
+}
+</script>
+</body>
+</html>
