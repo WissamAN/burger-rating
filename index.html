@@ -65,11 +65,13 @@ main{padding:20px 16px 120px}
 .add{display:flex;gap:8px;margin-top:10px}
 .add input{flex:1}
 .note{background:var(--pan);border-radius:12px;padding:12px 14px;font-size:14px;margin:0 0 16px}
+.s1h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.guideBtn{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border-width:1px;border-color:var(--line);background:var(--pan);font-size:14px;margin-top:2px}
 .linkbtn{border:0;background:none;color:var(--mut);text-decoration:underline;padding:0;min-height:44px;font-weight:600}
 </style>
 <main>
 <section class="screen" id="s1">
-  <h2>Who's rating, and where?</h2>
+  <div class="s1h"><h2>Who's rating, and where?</h2><button type="button" class="guideBtn" id="toGuide" aria-label="Scoring guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Scale</span></button></div>
   <p class="lead">Rate each burger on your own before you see anyone else's scores.</p>
   <div class="field"><span>Your name</span>
     <select id="who" aria-label="Your name"></select>
@@ -202,7 +204,7 @@ main{padding:20px 16px 120px}
 </style>
 <section class="screen" id="sH" hidden>
   <h2>Host settings</h2>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 14px"><button type="button" id="signIn" class="pri">Sign in as host</button><span id="who" class="small muted"></span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 14px"><button type="button" id="signIn" class="pri">Sign in as host</button><span id="hostWho" class="small muted"></span></div>
   <form id="hostForm" class="card">
     <h3>Component weights</h3>
     <p class="small muted" id="hostNote" style="margin:0">How much each part counts toward the component score. They must add up to 100%. Only the host's Google account can save these.</p>
@@ -213,10 +215,35 @@ main{padding:20px 16px 120px}
     <p id="hMsg" class="small" style="font-weight:600" role="status"></p>
   </form>
   <div class="card">
+    <h3>Scores</h3>
+    <p class="small muted" style="margin:0 0 8px">Clearing can't be undone. Anyone whose scores are cleared can rate those spots again.</p>
+    <button type="button" class="danger" id="clearAll">Clear all scores</button>
+    <div id="userScores" style="margin-top:10px"></div>
+    <p id="cMsg" class="small" style="font-weight:600" role="status"></p>
+  </div>
+  <div class="card">
     <h3>Spots</h3>
     <p class="small muted" style="margin:0 0 6px">Stop number is the order you ate at each place, used to check whether later burgers score lower.</p>
     <div id="spotList"></div>
   </div>
+</section>
+
+<style>
+.gh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.gh button{min-height:40px;font-size:14px;padding:0 14px}
+.gl{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.gl li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:center;font-size:14px;line-height:1.35;padding:4px 0;border-top:1px solid var(--line)}
+.gl li:first-child{border-top:0}
+.gl li b{font:16px "Archivo Black",sans-serif;font-weight:400;color:var(--red);text-align:center}
+.gl input{min-height:40px;font-size:15px;padding:6px 10px}
+.gn{font-size:13px;color:var(--mut);margin:6px 0 0}
+.card h4{margin:12px 0 4px;font-size:15px}
+.card ul{margin:0;padding-left:20px;font-size:14px}
+</style>
+<section class="screen" id="sG" hidden>
+  <div class="gh"><h2>Scoring guide</h2><button type="button" id="editScale">Edit</button></div>
+  <div id="guide"></div>
+  <p id="gMsg" class="small" style="font-weight:600" role="status"></p>
 </section>
 </main>
 
@@ -247,15 +274,24 @@ const firebaseConfig = {
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* Scales: whole burger 1 to 10; patty, bun, toppings and sides share one 1 to 5 scale */
-const P5={1:'Ruins the burger.',2:"I've had MUCH better.",3:"It's mid.",4:"If only they'd changed that one thing.",5:"I wouldn't change a single thing. Just perfect."};
-const SC={
- overall:{n:'Whole burger',j:'',max:10,s:{1:"Bad. If I could go back, I wouldn't order it.",2:"I'd tell friends to skip it.",3:'Fine. No better than a Roadsters burger.',4:'Not worth the hype.',5:"Good and enjoyable at the time, but I won't remember it next week.",6:"Very good. I'd order it again if I'm here, but I wouldn't cross town for it.",7:"Great. I'd stand in line for an hour for it.",8:"Excellent. I'd tell a friend it's worth a 2-hour drive.",9:"Amazing. I'd do a 24-hour fast just to have it.",10:"Best burger I've ever had. I would travel just to have it."}},
- patty:{n:'Patty',j:'Check: juicy, tastes of beef, browned and crispy outside.',max:5,s:P5},
- bun:{n:'Bun',j:'Check: soft and fresh, toasted, right size, holds together to the last bite.',max:5,s:P5},
- top:{n:'Toppings & sauce',j:'Check: fresh, the right amount, a sauce that makes you want the next bite.',max:5,s:P5},
- sides:{n:'Sides',j:'Check: hot, crispy outside and soft inside, salted right.',max:5,s:{...P5,1:'I would rather have the burger without sides.'}}
+/* Scales: whole burger 1 to 10; patty, bun, toppings and sides share one 1 to 5 scale.
+   The host can edit the wording; these are the defaults. */
+const DEF_SCALE={
+ overall:{1:"Bad. If I could go back, I wouldn't order it.",2:"I'd tell friends to skip it.",3:'Fine. No better than a Roadsters burger.',4:'Not worth the hype.',5:"Good and enjoyable at the time, but I won't remember it next week.",6:"Very good. I'd order it again if I'm here, but I wouldn't cross town for it.",7:"Great. I'd stand in line for an hour for it.",8:"Excellent. I'd tell a friend it's worth a 2-hour drive.",9:"Amazing. I'd do a 24-hour fast just to have it.",10:"Best burger I've ever had. I would travel just to have it."},
+ part:{1:'Ruins the burger.',2:"I've had MUCH better.",3:"It's mid.",4:"If only they'd changed that one thing.",5:"I wouldn't change a single thing. Just perfect."},
+ sidesLow:'I would rather have the burger without sides.',
+ check:{patty:'juicy, tastes of beef, browned and crispy outside.',bun:'soft and fresh, toasted, right size, holds together to the last bite.',top:'fresh, the right amount, a sauce that makes you want the next bite.',sides:'hot, crispy outside and soft inside, salted right.'}
 };
+const PARTS=['patty','bun','top','sides'];
+let scale=JSON.parse(JSON.stringify(DEF_SCALE)),canEdit=false,editingScale=false;
+const SC={overall:{n:'Whole burger',j:'',max:10,s:{}},patty:{n:'Patty',max:5},bun:{n:'Bun',max:5},top:{n:'Toppings & sauce',max:5},sides:{n:'Sides',max:5}};
+function applyScale(){
+  SC.overall.s={...scale.overall};
+  for(const k of PARTS){SC[k].s={...scale.part};SC[k].j='Check: '+scale.check[k]}
+  SC.sides.s[1]=scale.sidesLow;
+}
+function mergeScale(x){x=x||{};return {overall:{...DEF_SCALE.overall,...(x.overall||{})},part:{...DEF_SCALE.part,...(x.part||{})},sidesLow:x.sidesLow||DEF_SCALE.sidesLow,check:{...DEF_SCALE.check,...(x.check||{})}}}
+applyScale();
 const CK=['patty','bun','top'];
 const DEF={w:{patty:50,bun:20,top:30},revealAll:false};
 const today=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
@@ -284,8 +320,8 @@ const verdict=v=>v>=8?'Worth a dedicated trip':v>=6?'Worth coming back or waitin
 
 /* Score pickers: numbers top to bottom, highest first, each with its description */
 const picker=k=>`<div class="q" id="q-${k}"><div class="qh"><b>${SC[k].n}</b><span class="wt" data-w="${k}"></span></div>${SC[k].j?`<p class="judge">${SC[k].j}</p>`:''}${k==='sides'?'<label class="tog"><input type="checkbox" id="noSides"> I didn\'t have sides</label>':''}<div class="opts" data-k="${k}" role="group" aria-label="${SC[k].n} score">${Array.from({length:SC[k].max},(_,i)=>SC[k].max-i).map(v=>`<button type="button" class="opt" data-v="${v}" aria-pressed="false"><b>${v}</b><span>${esc(SC[k].s[v])}</span></button>`).join('')}</div></div>`;
-$('#q2').innerHTML=[...CK,'sides'].map(picker).join('');
-$('#q3').innerHTML=picker('overall');
+function buildPickers(){$('#q2').innerHTML=[...CK,'sides'].map(picker).join('');$('#q3').innerHTML=picker('overall')}
+buildPickers();
 function paintPickers(){
   for(const k of Object.keys(SC)){
     const v=d[k];
@@ -385,7 +421,7 @@ function updNav(){
 }
 function go(v,s){
   view=v;if(s)step=s;
-  for(const id of ['s1','s2','s3','s4','s5','sR','sH'])$('#'+id).hidden=true;
+  for(const id of ['s1','s2','s3','s4','s5','sR','sH','sG'])$('#'+id).hidden=true;
   if(v==='rate'){$('#s'+step).hidden=false;$('#title').textContent='Rate a burger';$('#stepTxt').textContent=`Step ${step} of 5`;$('#stepTxt').hidden=false;$('#prog').hidden=false;
     [...$('#prog').children].forEach((i,n)=>i.classList.toggle('on',n<step));
     if(step===1){$('#ordered').value=d.ordered;renderWho();paintDate();renderSpots()}
@@ -394,6 +430,7 @@ function go(v,s){
     paintPickers();}
   else{$('#stepTxt').hidden=true;$('#prog').hidden=true;
     if(v==='results'){$('#sR').hidden=false;$('#title').textContent='Results';renderResults()}
+    else if(v==='scale'){$('#sG').hidden=false;$('#title').textContent='Scoring guide';editingScale=false;renderGuide()}
     else{$('#sH').hidden=false;$('#title').textContent='Host settings';renderSpotList()}}
   updNav();scrollTo(0,0);
 }
@@ -412,6 +449,61 @@ $('#next').addEventListener('click',async()=>{
   catch(e){submitting=false;updNav();m.textContent='Could not submit. Check your connection and try again.'}
 });
 $('#toHost').addEventListener('click',()=>go('host'));
+$('#toGuide').addEventListener('click',()=>go('scale'));
+
+/* Scoring guide: read by everyone, edited by the host */
+const gRow=(n,t,f)=>`<li><b>${n}</b>${editingScale?`<input type="text" maxlength="160" data-f="${f}" value="${esc(t)}" aria-label="Description for ${n}">`:`<span>${esc(t)}</span>`}</li>`;
+function renderGuide(){
+  $('#editScale').hidden=!canEdit||editingScale;
+  const e=editingScale;
+  $('#guide').innerHTML=
+    `<div class="card"><h3>Whole burger (1–10)</h3><p class="gn" style="margin:0 0 4px">Scored after the parts. How far would you go for this burger?</p><ol class="gl">${[10,9,8,7,6,5,4,3,2,1].map(n=>gRow(n,scale.overall[n],'overall.'+n)).join('')}</ol></div>`+
+    `<div class="card"><h3>Patty, bun, toppings & sauce, sides (1–5)</h3><p class="gn" style="margin:0 0 4px">Each part gets its own score on this scale.</p><ol class="gl">${[5,4,3,2,1].map(n=>gRow(n,scale.part[n],'part.'+n)).join('')}</ol>`+
+    `<h4>For sides, a 1 means</h4>${e?`<input type="text" maxlength="160" data-f="sidesLow" value="${esc(scale.sidesLow)}" aria-label="Sides score of 1">`:`<p class="small" style="margin:0">${esc(scale.sidesLow)}</p>`}`+
+    `<h4>What to check</h4>${e?PARTS.map(k=>`<label class="small" style="display:block;margin:6px 0 2px;font-weight:700">${SC[k].n}</label><input type="text" maxlength="160" data-f="check.${k}" value="${esc(scale.check[k])}">`).join(''):`<ul>${PARTS.map(k=>`<li><b>${SC[k].n}:</b> ${esc(scale.check[k])}</li>`).join('')}</ul>`}</div>`+
+    `<div class="card"><h3>The place (yes or no)</h3><ul><li>Is it worth the price?</li><li>Is the vibe enjoyable?</li></ul></div>`+
+    (e?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pri" id="gSave">Save scale</button><button type="button" id="gCancel">Cancel</button><button type="button" id="gReset">Restore defaults</button></div>`:'');
+}
+$('#editScale').addEventListener('click',()=>{editingScale=true;$('#gMsg').textContent='';renderGuide()});
+$('#guide').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='gCancel'){editingScale=false;$('#gMsg').textContent='';renderGuide();return}
+  if(b.id==='gReset'){for(const i of document.querySelectorAll('#guide [data-f]')){const [a,k]=i.dataset.f.split('.');i.value=k?DEF_SCALE[a][k]:DEF_SCALE[a]}return}
+  if(b.id==='gSave'){
+    if(!db){$('#gMsg').textContent='Not connected yet.';return}
+    const x=JSON.parse(JSON.stringify(scale));
+    for(const i of document.querySelectorAll('#guide [data-f]')){const [a,k]=i.dataset.f.split('.');const v=i.value.trim().slice(0,160)||(k?DEF_SCALE[a][k]:DEF_SCALE[a]);if(k)x[a][k]=v;else x[a]=v}
+    b.disabled=true;
+    try{await db.doc('config/scale').set(x);scale=mergeScale(x);applyScale();buildPickers();editingScale=false;renderGuide();$('#gMsg').textContent='Saved. Everyone now sees the new wording.'}
+    catch(err){b.disabled=false;$('#gMsg').textContent='Only the host can change the scale. Sign in as host under Host settings.'}
+  }
+});
+
+/* Host: clear all scores, or one person's */
+function renderUserScores(){
+  const by=new Map();for(const r of ratings){const k=key(r.name);if(!by.has(k))by.set(k,{name:r.name,rs:[]});by.get(k).rs.push(r)}
+  const list=[...by.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  $('#clearAll').disabled=!ratings.length;
+  $('#userScores').innerHTML=list.length?list.map(p=>`<div class="sp"><span class="nm">${esc(p.name)} <span class="small muted" style="font-weight:400">· ${p.rs.length} score${p.rs.length>1?'s':''}</span></span><button type="button" class="danger" data-clear="${esc(key(p.name))}">Clear</button></div>`).join(''):'<p class="small muted" style="margin:0">No scores yet.</p>';
+}
+async function clearScores(rs){let n=0;for(const r of rs){await db.doc('ratings/'+r.id).delete();n++}return n}
+function armed(b,label){if(b.dataset.armed)return true;b.dataset.armed=1;const t=b.textContent;b.textContent=label;setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=t}},4000);return false}
+$('#clearAll').addEventListener('click',async()=>{
+  const b=$('#clearAll');if(!db||!armed(b,`Tap again: delete all ${ratings.length} scores`))return;
+  b.disabled=true;
+  try{const n=await clearScores([...ratings]);$('#cMsg').textContent=`Cleared ${n} score${n===1?'':'s'}.`}
+  catch(e){$('#cMsg').textContent='Only the host can clear scores. Sign in as host above.'}
+  delete b.dataset.armed;b.textContent='Clear all scores';renderUserScores();
+});
+$('#userScores').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-clear]');if(!b||!db)return;
+  const rs=ratings.filter(r=>key(r.name)===b.dataset.clear),nm=rs[0]?.name||'';
+  if(!armed(b,`Tap again: delete ${nm}'s ${rs.length}`))return;
+  b.disabled=true;
+  try{const n=await clearScores(rs);$('#cMsg').textContent=`Cleared ${n} of ${nm}'s scores.`}
+  catch(err){$('#cMsg').textContent='Only the host can clear scores. Sign in as host above.'}
+  renderUserScores();
+});
 
 /* Results */
 const SORTS=[['overall','Whole burger'],['comp','Components'],['spots','All spots'],['users','All users']];
@@ -474,6 +566,7 @@ $('#hostForm').addEventListener('submit',async e=>{
   catch(err){m.textContent='Only the host can change these. Sign in as host above.'}
 });
 function renderSpotList(){
+  if(view==='host')renderUserScores();
   if(editing||view!=='host')return;
   const list=[...spots].sort((a,b)=>(a.stop||0)-(b.stop||0));
   $('#spotList').innerHTML=list.length?list.map(s=>`<div class="sp" data-id="${esc(s.id)}"><span class="nm">${esc(s.stop||'–')}. ${esc(s.name)}</span><button type="button" data-a="up" aria-label="Earlier stop">↑</button><button type="button" data-a="down" aria-label="Later stop">↓</button><button type="button" data-a="ren">Rename</button><button type="button" data-a="del" class="danger">Delete</button></div>`).join(''):'<p class="muted">No spots yet.</p>';
@@ -492,7 +585,7 @@ $('#spotList').addEventListener('click',async e=>{
   }catch(err){$('#hMsg').textContent='Only the host can rename, reorder or delete spots. Sign in as host above.'}
 });
 
-function refresh(){if(view==='rate'){if(step===1){renderWho();renderSpots()}if(step===5)renderReview();paintPickers()}renderResults();renderSpotList();updNav()}
+function refresh(){if(view==='rate'){if(step===1){renderWho();renderSpots()}if(step===5)renderReview();paintPickers()}if(view==='scale'&&!editingScale)renderGuide();renderResults();renderSpotList();updNav()}
 hostFill(cfg);go('rate',1);
 
 /* Data */
@@ -503,8 +596,8 @@ hostFill(cfg);go('rate',1);
   db={collection:p=>({onSnapshot:(cb,er)=>onSnapshot(collection(fs,p),cb,er)}),
       doc:p=>({set:v=>setDoc(doc(fs,p),v),update:v=>updateDoc(doc(fs,p),v),delete:()=>deleteDoc(doc(fs,p)),
         onSnapshot:(cb,er)=>onSnapshot(doc(fs,p),x=>cb({exists:x.exists(),data:()=>x.data()}),er)})};
-  onAuthStateChanged(auth,u=>{$('#who').textContent=u?'Signed in as '+u.email:'Friends never need to sign in. Only the host does, to change settings.';$('#signIn').textContent=u?'Sign out':'Sign in as host'});
-  $('#signIn').addEventListener('click',async()=>{try{auth.currentUser?await signOut(auth):await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){$('#who').textContent='Sign-in did not complete. Try again.'}});
+  onAuthStateChanged(auth,u=>{canEdit=!!u;if(view==='scale'&&!editingScale)renderGuide();$('#hostWho').textContent=u?'Signed in as '+u.email:'Friends never need to sign in. Only the host does, to change settings.';$('#signIn').textContent=u?'Sign out':'Sign in as host'});
+  $('#signIn').addEventListener('click',async()=>{try{auth.currentUser?await signOut(auth):await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){$('#hostWho').textContent='Sign-in did not complete. Try again.'}});
   const docs=x=>x.docs.map(d=>({id:d.id,...d.data()}));
   const err=()=>{clearTimeout(t);status('Could not load the scoreboard. Try reloading.')};
   /* The four spots already planned: added once, with fixed ids, so they can never be added twice */
@@ -518,6 +611,7 @@ hostFill(cfg);go('rate',1);
   let seededUsers=false;
   db.collection('users').onSnapshot(x=>{users=docs(x);usersLoaded=true;refresh();
     if(!seededUsers&&!x.metadata.fromCache){seededUsers=true;SEED_USERS.forEach((name,i)=>{if(!users.some(u=>key(u.name)===key(name)))setDoc(doc(fs,'users/u'+hash(key(name))),{name,ts:Date.now()+i}).catch(()=>{})})}},()=>{usersLoaded=true});
+  db.doc('config/scale').onSnapshot(x=>{scale=mergeScale(x.exists?x.data():null);applyScale();buildPickers();refresh()},()=>{});
   db.doc('config/main').onSnapshot(x=>{if(x.exists){const v=x.data();cfg={w:{...DEF.w,...(v.w||{})},revealAll:!!v.revealAll}}else cfg=JSON.parse(JSON.stringify(DEF));if(!hostDirty)hostFill(cfg);refresh()},()=>{});
 })();
 }
